@@ -90,6 +90,7 @@ class GrimmoryBookCountSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_name = "Book count"
     _attr_icon = "mdi:bookshelf"
+    _attr_native_unit_of_measurement = "books"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(
@@ -126,6 +127,7 @@ class GrimmoryBookCountReadSensor(CoordinatorEntity[GrimmoryCoordinator], Sensor
     _attr_has_entity_name = True
     _attr_name = "Read book count"
     _attr_icon = "mdi:book-check-outline"
+    _attr_native_unit_of_measurement = "books"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(self, coordinator: GrimmoryCoordinator, entry_id: str) -> None:
@@ -167,6 +169,7 @@ class GrimmoryBookCountReadingSensor(
     _attr_has_entity_name = True
     _attr_name = "Reading book count"
     _attr_icon = "mdi:book-open-outline"
+    _attr_native_unit_of_measurement = "books"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(self, coordinator: GrimmoryCoordinator, entry_id: str) -> None:
@@ -206,6 +209,7 @@ class GrimmoryBookdropPendingReviewSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_name = "Bookdrop files pending review"
     _attr_icon = "mdi:book-alert-outline"
+    _attr_native_unit_of_measurement = "books"
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(self, api_client: GrimmoryApiClient, entry_id: str) -> None:
