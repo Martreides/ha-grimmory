@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .api import GrimmoryApiClient
-from .const import DOMAIN
+from .const import CONF_LIBRARY_ID, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ class GrimmoryCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> None:
         """Initialize the coordinator."""
         self.api_client = api_client
+        self.library_id = entry.data.get(CONF_LIBRARY_ID)
         self.book_ids = [book["book_id"] for book in entry.options.get("books", [])]
 
         super().__init__(
@@ -45,6 +46,12 @@ class GrimmoryCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for book_id in self.book_ids:
             books[book_id] = await self.api_client.get_book(book_id)
 
+        last_read_book = await self.api_client.get_last_read_book(self.library_id)
+
         distributions = await self.api_client.get_reading_book_distributions()
 
-        return {"books": books, "distributions": distributions}
+        return {
+            "books": books,
+            "distributions": distributions,
+            "last_read_book": last_read_book,
+        }
