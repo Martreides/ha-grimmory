@@ -83,6 +83,23 @@ async def async_setup_entry(
             ],
         )
 
+    async_add_entities(
+        [
+            GrimmoryLastReadBookTitleSensor(
+                coordinator, parent_device.id, entry.entry_id
+            ),
+            GrimmoryBookReadStatusSensor(
+                coordinator, None, parent_device.id, entry.entry_id
+            ),
+            GrimmoryBookProgressSensor(
+                coordinator, None, parent_device.id, progress_source, entry.entry_id
+            ),
+            GrimmoryBookLastReadSensor(
+                coordinator, None, parent_device.id, entry.entry_id
+            ),
+        ]
+    )
+
 
 class GrimmoryBookCountSensor(SensorEntity):
     """A sensor for the book count in Grimmory."""
@@ -292,6 +309,43 @@ class GrimmoryLastReadSensor(SensorEntity):
         }
 
 
+class GrimmoryLastReadBookTitleSensor(
+    CoordinatorEntity[GrimmoryCoordinator], SensorEntity
+):
+    """Sensor for the title of the last-read book."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Book title"
+    _attr_icon = "mdi:book-open-page-variant-outline"
+
+    def __init__(
+        self,
+        coordinator: GrimmoryCoordinator,
+        parent_device_id: str,
+        entry_id: str,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_last_read_book_title"
+        self._attr_device_info = ChildDeviceInfo(
+            identifiers={(DOMAIN, f"{entry_id}_last_read_book")},
+            name="Last read book",
+            parent_device_id=parent_device_id,
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Register the listener and apply the coordinator's current data."""
+        await super().async_added_to_hass()
+        self._handle_coordinator_update()
+
+    def _handle_coordinator_update(self) -> None:
+        """Update the title from coordinator data."""
+        book = self.coordinator.data["last_read_book"]
+        self._attr_available = book is not None
+        self._attr_native_value = book["metadata"].get("title") if book else None
+        super()._handle_coordinator_update()
+
+
 class GrimmoryBookReadStatusSensor(
     CoordinatorEntity[GrimmoryCoordinator], SensorEntity
 ):
@@ -303,20 +357,25 @@ class GrimmoryBookReadStatusSensor(
     def __init__(
         self,
         coordinator: GrimmoryCoordinator,
-        book: dict[str, Any],
+        book: dict[str, Any] | None,
         parent_device_id: str,
         entry_id: str,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._book_id = book["book_id"]
+        self._book_id = book["book_id"] if book is not None else None
         self._parent_device_id = parent_device_id
         self._entry_id = entry_id
         self._attr_name = "Read Status"
-        self._attr_unique_id = f"{self._entry_id}_book_{self._book_id}_read_status"
+        device_key = f"book_{self._book_id}" if book is not None else "last_read_book"
+        self._attr_unique_id = f"{self._entry_id}_{device_key}_read_status"
         self._attr_device_info = ChildDeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
-            name=_get_book_device_name(book, self._book_id),
+            identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
+            name=(
+                _get_book_device_name(book, book["book_id"])
+                if book is not None
+                else "Last read book"
+            ),
             parent_device_id=parent_device_id,
         )
 
@@ -328,24 +387,32 @@ class GrimmoryBookReadStatusSensor(
     def _handle_coordinator_update(self) -> None:
         """Update the book's read status from coordinator data."""
 
-        book = self.coordinator.data["books"].get(self._book_id)
+        book = (
+            self.coordinator.data["last_read_book"]
+            if self._book_id is None
+            else self.coordinator.data["books"].get(self._book_id)
+        )
         self._attr_available = book is not None
 
         if book is not None:
             self._attr_native_value = book.get("readStatus")
-
-            name = _get_book_device_name(book, self._book_id)
+            book_id = book["id"] if self._book_id is None else self._book_id
+            device_key = (
+                "last_read_book" if self._book_id is None else f"book_{book_id}"
+            )
+            name = (
+                "Last read book"
+                if self._book_id is None
+                else _get_book_device_name(book, book_id)
+            )
             self._attr_device_info = ChildDeviceInfo(
-                identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
+                identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
                 name=name,
                 parent_device_id=self._parent_device_id,
             )
             device = self.device_entry
             if device is not None and device.name != name:
-                dr.async_get(self.hass).async_update_child_device(
-                    device.id,
-                    name=name,
-                )
+                dr.async_get(self.hass).async_update_child_device(device.id, name=name)
 
         super()._handle_coordinator_update()
 
@@ -361,22 +428,27 @@ class GrimmoryBookProgressSensor(CoordinatorEntity[GrimmoryCoordinator], SensorE
     def __init__(
         self,
         coordinator: GrimmoryCoordinator,
-        book: dict[str, Any],
+        book: dict[str, Any] | None,
         parent_device_id: str,
         progress_source: str | None,
         entry_id: str,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._book_id = book["book_id"]
+        self._book_id = book["book_id"] if book is not None else None
         self._parent_device_id = parent_device_id
         self._progress_source = progress_source
         self._entry_id = entry_id
         self._attr_name = "Read progress"
-        self._attr_unique_id = f"{self._entry_id}_book_{self._book_id}_read_progress"
+        device_key = f"book_{self._book_id}" if book is not None else "last_read_book"
+        self._attr_unique_id = f"{self._entry_id}_{device_key}_read_progress"
         self._attr_device_info = ChildDeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
-            name=_get_book_device_name(book, self._book_id),
+            identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
+            name=(
+                _get_book_device_name(book, book["book_id"])
+                if book is not None
+                else "Last read book"
+            ),
             parent_device_id=parent_device_id,
         )
 
@@ -387,23 +459,31 @@ class GrimmoryBookProgressSensor(CoordinatorEntity[GrimmoryCoordinator], SensorE
 
     def _handle_coordinator_update(self) -> None:
         """Fetch the book's koreader pogress."""
-        book = self.coordinator.data["books"].get(self._book_id)
+        book = (
+            self.coordinator.data["last_read_book"]
+            if self._book_id is None
+            else self.coordinator.data["books"].get(self._book_id)
+        )
         self._attr_available = book is not None
 
         if book is not None:
-            name = _get_book_device_name(book, self._book_id)
+            book_id = book["id"] if self._book_id is None else self._book_id
+            device_key = (
+                "last_read_book" if self._book_id is None else f"book_{book_id}"
+            )
+            name = (
+                "Last read book"
+                if self._book_id is None
+                else _get_book_device_name(book, book_id)
+            )
             self._attr_device_info = ChildDeviceInfo(
-                identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
+                identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
                 name=name,
                 parent_device_id=self._parent_device_id,
             )
             device = self.device_entry
-
             if device is not None and device.name != name:
-                dr.async_get(self.hass).async_update_child_device(
-                    device.id,
-                    name=name,
-                )
+                dr.async_get(self.hass).async_update_child_device(device.id, name=name)
 
             if self._progress_source == "koreader":
                 progress = book.get("koreaderProgress")
@@ -426,21 +506,26 @@ class GrimmoryBookLastReadSensor(CoordinatorEntity[GrimmoryCoordinator], SensorE
     def __init__(
         self,
         coordinator: GrimmoryCoordinator,
-        book: dict[str, Any],
+        book: dict[str, Any] | None,
         parent_device_id: str,
         entry_id: str,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._book_id = book["book_id"]
+        self._book_id = book["book_id"] if book is not None else None
         self._parent_device_id = parent_device_id
         self._entry_id = entry_id
         self._attr_name = "Last read"
-        self._attr_unique_id = f"{self._entry_id}_book_{self._book_id}_last_read"
+        device_key = f"book_{self._book_id}" if book is not None else "last_read_book"
+        self._attr_unique_id = f"{self._entry_id}_{device_key}_last_read"
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._attr_device_info = ChildDeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
-            name=_get_book_device_name(book, self._book_id),
+            identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
+            name=(
+                _get_book_device_name(book, book["book_id"])
+                if book is not None
+                else "Last read book"
+            ),
             parent_device_id=parent_device_id,
         )
 
@@ -451,23 +536,31 @@ class GrimmoryBookLastReadSensor(CoordinatorEntity[GrimmoryCoordinator], SensorE
 
     def _handle_coordinator_update(self) -> None:
         """Fetch the book's last read time."""
-        book = self.coordinator.data["books"].get(self._book_id)
+        book = (
+            self.coordinator.data["last_read_book"]
+            if self._book_id is None
+            else self.coordinator.data["books"].get(self._book_id)
+        )
         self._attr_available = book is not None
 
         if book is not None:
-            name = _get_book_device_name(book, self._book_id)
+            book_id = book["id"] if self._book_id is None else self._book_id
+            device_key = (
+                "last_read_book" if self._book_id is None else f"book_{book_id}"
+            )
+            name = (
+                "Last read book"
+                if self._book_id is None
+                else _get_book_device_name(book, book_id)
+            )
             self._attr_device_info = ChildDeviceInfo(
-                identifiers={(DOMAIN, f"{self._entry_id}_book_{self._book_id}")},
+                identifiers={(DOMAIN, f"{self._entry_id}_{device_key}")},
                 name=name,
                 parent_device_id=self._parent_device_id,
             )
             device = self.device_entry
-
             if device is not None and device.name != name:
-                dr.async_get(self.hass).async_update_child_device(
-                    device.id,
-                    name=name,
-                )
+                dr.async_get(self.hass).async_update_child_device(device.id, name=name)
 
             # Datetime format "lastReadTime": "2026-11-04T21:59:05Z"
             last_read = book.get("lastReadTime")
