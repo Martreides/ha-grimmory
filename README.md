@@ -23,6 +23,7 @@ Requires Home Assistant Core 2026.9 or newer. Grimmory uses child devices for tr
 | Book read progress | A sensor for each tracked book showing progress from the selected source: Grimmory, KOReader, or Kobo. |
 | Book last read | Timestamp of when each tracked book was last read. |
 | Book cover | Image entity showing the cover of each tracked book. |
+| Last read book child device | Always-present child device showing the latest book's title, read status, progress, last-read time, and cover. |
 
 ## Setup
 
@@ -61,7 +62,7 @@ If the issue persists, [open an issue](https://github.com/Martreides/ha-grimmory
 
 ## Note
 
-This integration has reached its first stable release. Features may continue to evolve; report issues through the [issue tracker](https://github.com/Martreides/ha-grimmory/issues).
+Current version: **1.1.0**. Features may continue to evolve; report issues through the [issue tracker](https://github.com/Martreides/ha-grimmory/issues).
 
 ## License
 
